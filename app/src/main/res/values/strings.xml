@@ -1,5 +1,139 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">鸣潮日志解密</string>
-</resources>
+    <string name="app_subtitle">Wuthering Waves Log Decoder</string>
+    <string name="app_footer">APP v%1$s · Material 3</string>
 
+    <string name="server_cn">国服</string>
+    <string name="server_global">国际服</string>
+    <string name="server_bilibili">哔哩哔哩服</string>
+
+    <string name="privacy_title">日志只在本机处理</string>
+    <string name="privacy_subtitle">不上传、不联网、不修改游戏原文件</string>
+    <string name="access_title">授权访问游戏目录</string>
+    <string name="access_subtitle">推荐使用 Shizuku，Root 仅作为备用</string>
+    <string name="shizuku_subtitle">无需 Root · 推荐</string>
+    <string name="root_subtitle">需要设备已 Root</string>
+    <string name="action_open">打开</string>
+    <string name="action_authorize">授权</string>
+    <string name="action_wait">等待</string>
+    <string name="action_connected">已连接</string>
+    <string name="action_authorized">已授权</string>
+    <string name="action_retry">重试</string>
+    <string name="status_available">可用</string>
+    <string name="status_pending">待授权</string>
+    <string name="status_connecting">连接中</string>
+    <string name="status_denied">已拒绝</string>
+    <string name="status_error">异常</string>
+    <string name="status_not_running">未运行</string>
+
+    <string name="logs_title">游戏日志</string>
+    <string name="logs_subtitle">自动探测三个服务器的 Client 日志</string>
+    <string name="refresh">刷新</string>
+    <string name="scanning_logs">正在探测三个服务器的日志目录…</string>
+    <string name="logs_empty">暂未发现日志。请先启动一次对应服务器的游戏，然后点击刷新。</string>
+    <plurals name="logs_found">
+        <item quantity="other">找到 %1$d 个日志</item>
+    </plurals>
+    <string name="server_with_count">%1$s · %2$d</string>
+    <string name="access_via_shizuku">通过 Shizuku 读取</string>
+    <string name="access_via_root">通过 Root 读取</string>
+    <string name="access_unauthorized">未授权</string>
+    <string name="latest">最新</string>
+
+    <string name="manual_title">手动选择日志</string>
+    <string name="manual_subtitle">也可从下载目录或其他位置导入</string>
+    <string name="select_file">选择文件</string>
+    <string name="current_log">当前日志</string>
+    <string name="size_unknown">大小未知</string>
+    <string name="source_game">游戏目录快照</string>
+    <string name="source_manual">手动导入</string>
+    <string name="clear">清除</string>
+    <string name="analyzing">正在读取 128 KB 样本并判断日志状态…</string>
+    <string name="snapshot_notice">本次最多读取扫描时记录的 %1$s；游戏后续写入不会混入输出。</string>
+
+    <string name="detection_title">状态检测</string>
+    <string name="encrypted_title">检测到加密日志</string>
+    <string name="encrypted_hint">可以开始解密</string>
+    <string name="plaintext_title">疑似明文日志</string>
+    <string name="plaintext_hint">请勿重复转换</string>
+    <string name="unknown_title">状态暂不确定</string>
+    <string name="unknown_hint">继续前请确认文件来源</string>
+    <string name="empty_title">文件为空</string>
+    <string name="empty_hint">无法处理空文件</string>
+    <string name="raw_readability">原始可读度</string>
+    <string name="converted_readability">转换后可读度</string>
+
+    <string name="decrypt_force">确认后继续转换</string>
+    <string name="decrypt_choose_output">选择保存位置并解密</string>
+    <string name="dialog_plaintext_title">日志可能已经解密</string>
+    <string name="dialog_unknown_title">无法确定日志状态</string>
+    <string name="dialog_plaintext_body">再次转换会改变现有明文内容。仅当检测结果不正确时才建议继续。</string>
+    <string name="dialog_unknown_body">当前样本不足以可靠判断是否加密。继续后请检查输出内容是否正常。</string>
+    <string name="continue_anyway">仍然继续</string>
+    <string name="cancel">取消</string>
+
+    <string name="decrypting">正在解密</string>
+    <string name="keep_foreground">请保持应用在前台</string>
+    <string name="processing">处理中</string>
+    <string name="processed">已处理</string>
+    <string name="speed">速度</string>
+    <string name="remaining">剩余</string>
+    <string name="cancel_task">取消任务</string>
+    <string name="decrypt_complete">解密完成</string>
+    <string name="file_size">文件大小</string>
+    <string name="elapsed">耗时</string>
+    <string name="average_speed">平均速度</string>
+    <string name="open_log">打开日志</string>
+    <string name="share_file">分享文件</string>
+    <string name="security_notice">权限仅用于读取三个鸣潮服务器的 Logs 目录；应用不会写入、删除或替换任何游戏文件。输出文件仍由你通过系统“另存为”选择位置。</string>
+
+    <string name="duration_under_second">&lt;1 秒</string>
+    <string name="duration_seconds">%1$.1f 秒</string>
+    <string name="duration_minutes">%1$.1f 分</string>
+    <string name="time_unknown">时间未知</string>
+
+    <string name="shizuku_stopped">Shizuku 服务已停止</string>
+    <string name="shizuku_denied">Shizuku 授权被拒绝</string>
+    <string name="shizuku_invalid">Shizuku 文件服务连接无效</string>
+    <string name="shizuku_root_connected">Shizuku 已通过 Root 连接</string>
+    <string name="shizuku_adb_connected">Shizuku 已通过 ADB shell 连接</string>
+    <string name="shizuku_disconnected">Shizuku 文件服务已断开</string>
+    <string name="shizuku_init_failed">Shizuku 初始化失败</string>
+    <string name="shizuku_start_first">请先安装并启动 Shizuku</string>
+    <string name="shizuku_version_required">需要 Shizuku 11 或更高版本</string>
+    <string name="shizuku_allow_again">请在 Shizuku 的授权应用中重新允许本应用</string>
+    <string name="shizuku_waiting">等待 Shizuku 授权</string>
+    <string name="shizuku_request_failed">无法请求 Shizuku 授权</string>
+    <string name="shizuku_running">Shizuku 已运行，等待授权</string>
+    <string name="shizuku_state_failed">Shizuku 状态读取失败</string>
+    <string name="shizuku_connecting">正在连接 Shizuku 文件服务</string>
+    <string name="shizuku_service_unavailable">Shizuku 文件服务未连接</string>
+    <string name="root_waiting">等待 Root 管理器授权</string>
+    <string name="root_timeout">Root 授权等待超时</string>
+    <string name="root_denied">未获得 Root 权限</string>
+    <string name="root_granted">Root 授权成功</string>
+    <string name="root_scan_timeout">Root 扫描日志目录超时</string>
+    <string name="root_scan_failed">Root 无法读取游戏日志目录</string>
+    <string name="root_read_start_timeout">Root 读取日志启动超时</string>
+    <string name="root_read_timeout">Root 读取日志超时</string>
+    <string name="root_read_failed">Root 读取日志失败</string>
+    <string name="permission_required">请先完成 Shizuku 或 Root 授权</string>
+
+    <string name="no_logs_server">%1$s目录中没有找到 Client*.log</string>
+    <string name="no_logs_all">三个服务器目录中都没有找到 Client*.log</string>
+    <string name="read_logs_failed">无法读取游戏日志目录</string>
+    <string name="read_file_failed">无法读取这个文件</string>
+    <string name="decrypt_failed">解密失败</string>
+    <string name="cancelled_cleanup">已取消，未完成的输出文件已清理</string>
+    <string name="create_output_failed">无法创建输出文件</string>
+    <string name="source_incomplete">源文件读取不完整，请关闭游戏后重试</string>
+    <string name="selected_log_unreadable">无法读取所选日志</string>
+    <string name="invalid_log_source">日志来源无效</string>
+
+    <string name="open_shizuku_failed">无法打开 Shizuku，请先安装并启动 Shizuku</string>
+    <string name="open_log_failed">没有找到可打开日志的应用</string>
+    <string name="share_failed">无法调起系统分享</string>
+    <string name="open_decrypted_log">打开解密日志</string>
+    <string name="share_decrypted_log">分享解密日志</string>
+</resources>

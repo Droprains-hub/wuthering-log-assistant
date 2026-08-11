@@ -1,24 +1,26 @@
 package com.yunxi.wuwalogdecoder.privilege
 
+import androidx.annotation.StringRes
+import com.yunxi.wuwalogdecoder.R
 import java.io.File
 
 enum class GameServer(
-    val displayName: String,
+    @param:StringRes val displayNameRes: Int,
     val packageName: String,
     val gameName: String,
 ) {
     CN(
-        displayName = "国服",
+        displayNameRes = R.string.server_cn,
         packageName = "com.kurogame.mingchao",
         gameName = "鸣潮",
     ),
     GLOBAL(
-        displayName = "国际服",
+        displayNameRes = R.string.server_global,
         packageName = "com.kurogame.wutheringwaves.global",
         gameName = "Wuthering Waves",
     ),
     BILIBILI(
-        displayName = "哔哩哔哩服",
+        displayNameRes = R.string.server_bilibili,
         packageName = "com.kurogame.mingchao.bilibili",
         gameName = "鸣潮",
     );
@@ -79,4 +81,3 @@ object GameLogPathPolicy {
         return name.none { it == '/' || it == '\\' || it == '\u0000' || it == '\r' || it == '\n' || it == '\t' }
     }
 }
-

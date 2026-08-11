@@ -2,8 +2,10 @@ package com.yunxi.wuwalogdecoder.ui
 
 import android.app.Application
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.yunxi.wuwalogdecoder.R
 import com.yunxi.wuwalogdecoder.core.DetectionResult
 import com.yunxi.wuwalogdecoder.core.LogState
 import com.yunxi.wuwalogdecoder.data.DecryptMetrics
@@ -43,6 +45,7 @@ data class DecoderUiState(
     val privilege: PrivilegeState = PrivilegeState(),
     val selectedServer: GameServer = GameServer.CN,
     val gameLogs: List<GameLogFile> = emptyList(),
+    val serverLogCounts: Map<GameServer, Int> = emptyMap(),
     val scanning: Boolean = false,
 ) {
     val canDecrypt: Boolean
@@ -56,10 +59,18 @@ data class DecoderUiState(
 }
 
 class DecoderViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application
     private val privilegedAccess = PrivilegedAccessManager(application)
-    private val repository = DocumentRepository(application.contentResolver, privilegedAccess)
+    private val repository = DocumentRepository(application, privilegedAccess)
+    private val preferences = application.getSharedPreferences("decoder_preferences", 0)
+    private val initialServer = runCatching {
+        GameServer.valueOf(preferences.getString(PREFERENCE_SERVER, null).orEmpty())
+    }.getOrDefault(GameServer.CN)
     private val mutableState = MutableStateFlow(
-        DecoderUiState(privilege = privilegedAccess.state.value),
+        DecoderUiState(
+            privilege = privilegedAccess.state.value,
+            selectedServer = initialServer,
+        ),
     )
     val state: StateFlow<DecoderUiState> = mutableState.asStateFlow()
 
@@ -75,7 +86,7 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
                 mutableState.update { it.copy(privilege = privilege) }
                 val newMode = privilege.activeMode
                 if (newMode != null && newMode != previousMode) {
-                    scanGameLogs()
+                    scanAllGameLogs()
                 }
                 previousMode = newMode
             }
@@ -94,6 +105,7 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectServer(server: GameServer) {
         if (server == mutableState.value.selectedServer) return
+        preferences.edit { putString(PREFERENCE_SERVER, server.name) }
         operationId++
         work?.cancel()
         mutableState.update {
@@ -113,7 +125,7 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
 
     fun scanGameLogs() {
         if (privilegedAccess.state.value.activeMode == null) {
-            mutableState.update { it.copy(message = "请先完成 Shizuku 或 Root 授权") }
+            mutableState.update { it.copy(message = app.getString(R.string.permission_required)) }
             return
         }
         val server = mutableState.value.selectedServer
@@ -125,7 +137,13 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
                 .onSuccess { logs ->
                     if (currentScanId != scanId) return@onSuccess
                     val currentPath = mutableState.value.document?.gameFile?.path
-                    mutableState.update { it.copy(gameLogs = logs, scanning = false) }
+                    mutableState.update {
+                        it.copy(
+                            gameLogs = logs,
+                            serverLogCounts = it.serverLogCounts + (server to logs.size),
+                            scanning = false,
+                        )
+                    }
                     val selected = logs.firstOrNull { it.path == currentPath } ?: logs.firstOrNull()
                     when {
                         selected != null -> selectGameLog(selected)
@@ -138,7 +156,10 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
                                     detection = null,
                                     analyzing = false,
                                     result = null,
-                                    message = "${server.displayName}目录中没有找到 Client*.log",
+                                    message = app.getString(
+                                        R.string.no_logs_server,
+                                        app.getString(server.displayNameRes),
+                                    ),
                                 )
                             }
                         }
@@ -150,11 +171,77 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
                             it.copy(
                                 scanning = false,
                                 gameLogs = emptyList(),
-                                message = error.deepestMessage("无法读取游戏日志目录"),
+                                message = error.deepestMessage(app.getString(R.string.read_logs_failed)),
                             )
                         }
                     }
                 }
+        }
+    }
+
+    private fun scanAllGameLogs() {
+        if (privilegedAccess.state.value.activeMode == null) return
+
+        val currentScanId = ++scanId
+        scanWork?.cancel()
+        mutableState.update { it.copy(scanning = true, message = null) }
+        scanWork = viewModelScope.launch {
+            val logsByServer = linkedMapOf<GameServer, List<GameLogFile>>()
+            var firstFailure: Throwable? = null
+            for (server in GameServer.entries) {
+                runCatching { privilegedAccess.listLogs(server) }
+                    .onSuccess { logsByServer[server] = it }
+                    .onFailure { error ->
+                        if (error is CancellationException) throw error
+                        firstFailure = firstFailure ?: error
+                    }
+            }
+            if (currentScanId != scanId) return@launch
+
+            val scanFailure = firstFailure
+            if (logsByServer.isEmpty() && scanFailure != null) {
+                mutableState.update {
+                    it.copy(
+                        scanning = false,
+                        gameLogs = emptyList(),
+                        serverLogCounts = emptyMap(),
+                        message = scanFailure.deepestMessage(app.getString(R.string.read_logs_failed)),
+                    )
+                }
+                return@launch
+            }
+
+            val preferred = mutableState.value.selectedServer
+            val detectedServer = ServerDetectionPolicy.choose(preferred, logsByServer)
+            val detectedLogs = logsByServer[detectedServer].orEmpty()
+            preferences.edit { putString(PREFERENCE_SERVER, detectedServer.name) }
+            mutableState.update {
+                it.copy(
+                    selectedServer = detectedServer,
+                    gameLogs = detectedLogs,
+                    serverLogCounts = GameServer.entries.associateWith { server ->
+                        logsByServer[server].orEmpty().size
+                    },
+                    scanning = false,
+                )
+            }
+
+            val latest = detectedLogs.firstOrNull()
+            if (latest != null) {
+                selectGameLog(latest)
+            } else {
+                operationId++
+                work?.cancel()
+                mutableState.update {
+                    it.copy(
+                        document = null,
+                        detection = null,
+                        analyzing = false,
+                        result = null,
+                        message = app.getString(R.string.no_logs_all),
+                    )
+                }
+            }
         }
     }
 
@@ -206,7 +293,7 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
                             document = null,
                             detection = null,
                             analyzing = false,
-                            message = error.deepestMessage("无法读取这个文件"),
+                            message = error.deepestMessage(app.getString(R.string.read_file_failed)),
                         )
                     }
                 }
@@ -260,7 +347,7 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             decrypting = false,
                             progress = null,
-                            message = error.deepestMessage("解密失败"),
+                            message = error.deepestMessage(app.getString(R.string.decrypt_failed)),
                         )
                     }
                 }
@@ -276,7 +363,7 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
             it.copy(
                 decrypting = false,
                 progress = null,
-                message = "已取消，未完成的输出文件已清理",
+                message = app.getString(R.string.cancelled_cleanup),
             )
         }
     }
@@ -330,5 +417,9 @@ class DecoderViewModel(application: Application) : AndroidViewModel(application)
             current = current.cause!!
         }
         return current.message?.takeIf { it.isNotBlank() } ?: fallback
+    }
+
+    private companion object {
+        const val PREFERENCE_SERVER = "selected_server"
     }
 }
