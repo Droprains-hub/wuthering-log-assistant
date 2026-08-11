@@ -1,11 +1,13 @@
 package com.yunxi.wuwalogdecoder.data
 
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.yunxi.wuwalogdecoder.R
 import com.yunxi.wuwalogdecoder.core.DetectionResult
 import com.yunxi.wuwalogdecoder.core.WuWaLogCodec
 import com.yunxi.wuwalogdecoder.privilege.GameLogFile
@@ -48,9 +50,11 @@ data class DecryptMetrics(
 )
 
 class DocumentRepository(
-    private val resolver: ContentResolver,
+    context: Context,
     private val privilegedAccess: PrivilegedAccessManager,
 ) {
+    private val appContext = context.applicationContext
+    private val resolver: ContentResolver = appContext.contentResolver
     fun retainReadPermission(uri: Uri) {
         runCatching {
             resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -107,7 +111,7 @@ class DocumentRepository(
 
         openInput(input).use { source ->
             val outputStream = resolver.openOutputStream(outputUri, "wt")
-                ?: throw FileNotFoundException("无法创建输出文件")
+                ?: throw FileNotFoundException(appContext.getString(R.string.create_output_failed))
             outputStream.use { destination ->
                 reportProgress(0L, input.size, startedAt, onProgress)
                 while (true) {
@@ -136,7 +140,7 @@ class DocumentRepository(
         }
 
         if (input.size != null && processed < input.size) {
-            throw IOException("源文件读取不完整，请关闭游戏后重试")
+            throw IOException(appContext.getString(R.string.source_incomplete))
         }
 
         val elapsed = max(1L, SystemClock.elapsedRealtime() - startedAt)
@@ -156,10 +160,39 @@ class DocumentRepository(
     private fun openInput(document: LogDocument): InputStream {
         document.uri?.let { uri ->
             return resolver.openInputStream(uri)
-                ?: throw FileNotFoundException("无法读取所选日志")
+                ?: throw FileNotFoundException(appContext.getString(R.string.selected_log_unreadable))
         }
-        document.gameFile?.let { return privilegedAccess.openLog(it) }
-        throw FileNotFoundException("日志来源无效")
+        document.gameFile?.let { file ->
+            return SnapshotInputStream(privilegedAccess.openLog(file), file.size)
+        }
+        throw FileNotFoundException(appContext.getString(R.string.invalid_log_source))
+    }
+
+    /** Reads exactly the size observed during scanning and ignores later appends. */
+    internal class SnapshotInputStream(
+        private val delegate: InputStream,
+        size: Long,
+    ) : InputStream() {
+        private var remaining = size.coerceAtLeast(0L)
+
+        override fun read(): Int {
+            if (remaining == 0L) return -1
+            val result = delegate.read()
+            if (result >= 0) remaining--
+            return result
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (remaining == 0L) return -1
+            val allowed = minOf(length.toLong(), remaining).toInt()
+            val count = delegate.read(buffer, offset, allowed)
+            if (count > 0) remaining -= count
+            return count
+        }
+
+        override fun available(): Int = minOf(delegate.available().toLong(), remaining).toInt()
+
+        override fun close() = delegate.close()
     }
 
     private fun reportProgress(
@@ -189,4 +222,3 @@ class DocumentRepository(
         )
     }
 }
-

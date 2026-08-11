@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,12 +55,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yunxi.wuwalogdecoder.BuildConfig
+import com.yunxi.wuwalogdecoder.R
 import com.yunxi.wuwalogdecoder.core.DetectionResult
 import com.yunxi.wuwalogdecoder.core.LogState
 import com.yunxi.wuwalogdecoder.data.DecryptProgress
@@ -72,7 +80,6 @@ import com.yunxi.wuwalogdecoder.privilege.GameServer
 import com.yunxi.wuwalogdecoder.privilege.PrivilegeState
 import com.yunxi.wuwalogdecoder.ui.theme.SuccessGreen
 import com.yunxi.wuwalogdecoder.ui.theme.WarningAmber
-import com.yunxi.wuwalogdecoder.ui.theme.WaveCyan
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -115,9 +122,9 @@ fun DecoderScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("鸣潮日志解密", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.app_name), fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Wuthering Waves Log Decoder",
+                            stringResource(R.string.app_subtitle),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -152,6 +159,7 @@ fun DecoderScreen(
                     privilege = state.privilege,
                     selectedServer = state.selectedServer,
                     logs = state.gameLogs,
+                    serverLogCounts = state.serverLogCounts,
                     selectedPath = state.document?.gameFile?.path,
                     scanning = state.scanning,
                     onServerSelected = onServerSelected,
@@ -209,7 +217,11 @@ fun DecoderScreen(
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Text(
-                        if (force) "确认后继续转换" else "选择保存位置并解密",
+                        if (force) {
+                            stringResource(R.string.decrypt_force)
+                        } else {
+                            stringResource(R.string.decrypt_choose_output)
+                        },
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -217,7 +229,7 @@ fun DecoderScreen(
 
             SecurityNotice()
             Text(
-                "APP v1.1.0  ·  Material 3",
+                stringResource(R.string.app_footer, BuildConfig.VERSION_NAME),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 10.dp),
@@ -232,13 +244,19 @@ fun DecoderScreen(
         val plaintext = state.detection?.state == LogState.PLAINTEXT
         AlertDialog(
             onDismissRequest = { showForceDialog = false },
-            title = { Text(if (plaintext) "日志可能已经解密" else "无法确定日志状态") },
+            title = {
+                Text(
+                    stringResource(
+                        if (plaintext) R.string.dialog_plaintext_title else R.string.dialog_unknown_title,
+                    ),
+                )
+            },
             text = {
                 Text(
                     if (plaintext) {
-                        "再次转换会改变现有明文内容。仅当检测结果不正确时才建议继续。"
+                        stringResource(R.string.dialog_plaintext_body)
                     } else {
-                        "当前样本不足以可靠判断是否加密。继续后请检查输出内容是否正常。"
+                        stringResource(R.string.dialog_unknown_body)
                     },
                 )
             },
@@ -248,10 +266,10 @@ fun DecoderScreen(
                         showForceDialog = false
                         onRequestOutput()
                     },
-                ) { Text("仍然继续") }
+                ) { Text(stringResource(R.string.continue_anyway)) }
             },
             dismissButton = {
-                TextButton(onClick = { showForceDialog = false }) { Text("取消") }
+                TextButton(onClick = { showForceDialog = false }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -280,9 +298,9 @@ private fun PrivacyBanner() {
             }
             Spacer(Modifier.width(13.dp))
             Column {
-                Text("日志只在本机处理", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.privacy_title), fontWeight = FontWeight.SemiBold)
                 Text(
-                    "不上传、不联网、不修改游戏原文件",
+                    stringResource(R.string.privacy_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -298,18 +316,22 @@ private fun AuthorizationCard(
     onRequestRoot: () -> Unit,
 ) {
     SectionCard {
-        SectionTitle("1", "授权访问游戏目录", "推荐使用 Shizuku，Root 仅作为备用")
+        SectionTitle(
+            "1",
+            stringResource(R.string.access_title),
+            stringResource(R.string.access_subtitle),
+        )
         Spacer(Modifier.height(16.dp))
         AccessRow(
             title = "Shizuku",
-            subtitle = "无需 Root · 推荐",
+            subtitle = stringResource(R.string.shizuku_subtitle),
             status = privilege.shizukuStatus,
             buttonText = when (privilege.shizukuStatus) {
-                AccessStatus.NOT_RUNNING -> "打开"
-                AccessStatus.READY -> "授权"
-                AccessStatus.REQUESTING, AccessStatus.CONNECTING -> "等待"
-                AccessStatus.GRANTED -> "已连接"
-                AccessStatus.DENIED, AccessStatus.ERROR -> "重试"
+                AccessStatus.NOT_RUNNING -> stringResource(R.string.action_open)
+                AccessStatus.READY -> stringResource(R.string.action_authorize)
+                AccessStatus.REQUESTING, AccessStatus.CONNECTING -> stringResource(R.string.action_wait)
+                AccessStatus.GRANTED -> stringResource(R.string.action_connected)
+                AccessStatus.DENIED, AccessStatus.ERROR -> stringResource(R.string.action_retry)
             },
             enabled = privilege.shizukuStatus !in setOf(
                 AccessStatus.REQUESTING,
@@ -325,13 +347,13 @@ private fun AuthorizationCard(
         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
         AccessRow(
             title = "Root",
-            subtitle = "需要设备已 Root",
+            subtitle = stringResource(R.string.root_subtitle),
             status = privilege.rootStatus,
             buttonText = when (privilege.rootStatus) {
-                AccessStatus.REQUESTING, AccessStatus.CONNECTING -> "等待"
-                AccessStatus.GRANTED -> "已授权"
-                AccessStatus.DENIED, AccessStatus.ERROR -> "重试"
-                else -> "授权"
+                AccessStatus.REQUESTING, AccessStatus.CONNECTING -> stringResource(R.string.action_wait)
+                AccessStatus.GRANTED -> stringResource(R.string.action_authorized)
+                AccessStatus.DENIED, AccessStatus.ERROR -> stringResource(R.string.action_retry)
+                else -> stringResource(R.string.action_authorize)
             },
             enabled = privilege.rootStatus !in setOf(
                 AccessStatus.REQUESTING,
@@ -395,14 +417,18 @@ private fun AccessRow(
 @Composable
 private fun StatusPill(status: AccessStatus) {
     val (label, color) = when (status) {
-        AccessStatus.GRANTED -> "可用" to SuccessGreen
-        AccessStatus.READY -> "待授权" to MaterialTheme.colorScheme.primary
-        AccessStatus.REQUESTING, AccessStatus.CONNECTING -> "连接中" to MaterialTheme.colorScheme.primary
-        AccessStatus.DENIED -> "已拒绝" to WarningAmber
-        AccessStatus.ERROR -> "异常" to MaterialTheme.colorScheme.error
-        AccessStatus.NOT_RUNNING -> "未运行" to MaterialTheme.colorScheme.onSurfaceVariant
+        AccessStatus.GRANTED -> stringResource(R.string.status_available) to SuccessGreen
+        AccessStatus.READY -> stringResource(R.string.status_pending) to MaterialTheme.colorScheme.primary
+        AccessStatus.REQUESTING, AccessStatus.CONNECTING -> stringResource(R.string.status_connecting) to MaterialTheme.colorScheme.primary
+        AccessStatus.DENIED -> stringResource(R.string.status_denied) to WarningAmber
+        AccessStatus.ERROR -> stringResource(R.string.status_error) to MaterialTheme.colorScheme.error
+        AccessStatus.NOT_RUNNING -> stringResource(R.string.status_not_running) to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(color = color.copy(alpha = 0.14f), shape = CircleShape) {
+    Surface(
+        modifier = Modifier.semantics { stateDescription = label },
+        color = color.copy(alpha = 0.14f),
+        shape = CircleShape,
+    ) {
         Text(
             label,
             color = color,
@@ -417,6 +443,7 @@ private fun GameLogsCard(
     privilege: PrivilegeState,
     selectedServer: GameServer,
     logs: List<GameLogFile>,
+    serverLogCounts: Map<GameServer, Int>,
     selectedPath: String?,
     scanning: Boolean,
     onServerSelected: (GameServer) -> Unit,
@@ -426,9 +453,13 @@ private fun GameLogsCard(
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                SectionTitle("2", "游戏日志", "自动读取 Client 开头的日志")
+                SectionTitle(
+                    "2",
+                    stringResource(R.string.logs_title),
+                    stringResource(R.string.logs_subtitle),
+                )
             }
-            TextButton(onClick = onRefresh, enabled = !scanning) { Text("刷新") }
+            TextButton(onClick = onRefresh, enabled = !scanning) { Text(stringResource(R.string.refresh)) }
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -438,7 +469,13 @@ private fun GameLogsCard(
                     onClick = { onServerSelected(server) },
                     label = {
                         Text(
-                            server.displayName,
+                            serverLogCounts[server]?.let { count ->
+                                stringResource(
+                                    R.string.server_with_count,
+                                    stringResource(server.displayNameRes),
+                                    count,
+                                )
+                            } ?: stringResource(server.displayNameRes),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontSize = 12.sp,
@@ -463,18 +500,18 @@ private fun GameLogsCard(
             Spacer(Modifier.height(16.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            Text("正在扫描日志目录…", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.scanning_logs), style = MaterialTheme.typography.bodySmall)
         } else if (logs.isEmpty()) {
             Spacer(Modifier.height(16.dp))
             Text(
-                "暂未发现日志。请先启动一次对应服务器的游戏，然后点击刷新。",
+                stringResource(R.string.logs_empty),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
             Spacer(Modifier.height(14.dp))
             Text(
-                "找到 ${logs.size} 个日志",
+                pluralStringResource(R.plurals.logs_found, logs.size, logs.size),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
             )
@@ -496,9 +533,9 @@ private fun GameLogsCard(
 @Composable
 private fun AccessModePill(mode: AccessMode?) {
     val label = when (mode) {
-        AccessMode.SHIZUKU -> "通过 Shizuku 读取"
-        AccessMode.ROOT -> "通过 Root 读取"
-        null -> "未授权"
+        AccessMode.SHIZUKU -> stringResource(R.string.access_via_shizuku)
+        AccessMode.ROOT -> stringResource(R.string.access_via_root)
+        null -> stringResource(R.string.access_unauthorized)
     }
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
@@ -523,7 +560,11 @@ private fun GameLogRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            ),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -564,7 +605,7 @@ private fun GameLogRow(
                     if (latest) {
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "最新",
+                            stringResource(R.string.latest),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelSmall,
                         )
@@ -596,14 +637,14 @@ private fun ManualPickerCard(onPickLog: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("手动选择日志", fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.manual_title), fontWeight = FontWeight.Medium)
                 Text(
-                    "也可从下载目录或其他位置导入",
+                    stringResource(R.string.manual_subtitle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            OutlinedButton(onClick = onPickLog) { Text("选择文件") }
+            OutlinedButton(onClick = onPickLog) { Text(stringResource(R.string.select_file)) }
         }
     }
 }
@@ -616,7 +657,7 @@ private fun CurrentFileCard(
     onClear: () -> Unit,
 ) {
     SectionCard {
-        Text("当前日志", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.current_log), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         if (document != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -633,15 +674,27 @@ private fun CurrentFileCard(
                     Text(document.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         buildString {
-                            append(document.size?.let(::formatSize) ?: "大小未知")
+                            append(document.size?.let(::formatSize) ?: stringResource(R.string.size_unknown))
                             append("  ·  ")
-                            append(if (document.gameFile != null) "游戏目录" else "手动导入")
+                            append(
+                                stringResource(
+                                    if (document.gameFile != null) R.string.source_game else R.string.source_manual,
+                                ),
+                            )
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                if (!busy) TextButton(onClick = onClear) { Text("清除") }
+                if (!busy) TextButton(onClick = onClear) { Text(stringResource(R.string.clear)) }
+            }
+            document.gameFile?.let { gameFile ->
+                Spacer(Modifier.height(9.dp))
+                Text(
+                    stringResource(R.string.snapshot_notice, formatSize(gameFile.size)),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
         }
         if (analyzing) {
@@ -649,7 +702,7 @@ private fun CurrentFileCard(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             Text(
-                "正在读取 128 KB 样本并判断日志状态…",
+                stringResource(R.string.analyzing),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -660,16 +713,32 @@ private fun CurrentFileCard(
 @Composable
 private fun DetectionCard(detection: DetectionResult) {
     val presentation = when (detection.state) {
-        LogState.ENCRYPTED -> StatusPresentation("检测到加密日志", SuccessGreen, "可以开始解密")
-        LogState.PLAINTEXT -> StatusPresentation("疑似明文日志", WarningAmber, "请勿重复转换")
-        LogState.UNKNOWN -> StatusPresentation("状态暂不确定", WarningAmber, "继续前请确认文件来源")
-        LogState.EMPTY -> StatusPresentation("文件为空", MaterialTheme.colorScheme.error, "无法处理空文件")
+        LogState.ENCRYPTED -> StatusPresentation(
+            stringResource(R.string.encrypted_title),
+            SuccessGreen,
+            stringResource(R.string.encrypted_hint),
+        )
+        LogState.PLAINTEXT -> StatusPresentation(
+            stringResource(R.string.plaintext_title),
+            WarningAmber,
+            stringResource(R.string.plaintext_hint),
+        )
+        LogState.UNKNOWN -> StatusPresentation(
+            stringResource(R.string.unknown_title),
+            WarningAmber,
+            stringResource(R.string.unknown_hint),
+        )
+        LogState.EMPTY -> StatusPresentation(
+            stringResource(R.string.empty_title),
+            MaterialTheme.colorScheme.error,
+            stringResource(R.string.empty_hint),
+        )
     }
 
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("状态检测", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.detection_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     presentation.hint,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -687,9 +756,9 @@ private fun DetectionCard(detection: DetectionResult) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        ScoreRow("原始可读度", detection.rawScore, MaterialTheme.colorScheme.primary)
+        ScoreRow(stringResource(R.string.raw_readability), detection.rawScore, MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(12.dp))
-        ScoreRow("转换后可读度", detection.convertedScore, MaterialTheme.colorScheme.tertiary)
+        ScoreRow(stringResource(R.string.converted_readability), detection.convertedScore, MaterialTheme.colorScheme.tertiary)
     }
 }
 
@@ -722,11 +791,11 @@ private fun ProgressCard(progress: DecryptProgress, onCancel: () -> Unit) {
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("正在解密", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("请保持应用在前台", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.decrypting), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.keep_foreground), style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                progress.fraction?.let { "${(it * 100).toInt()}%" } ?: "处理中",
+                progress.fraction?.let { "${(it * 100).toInt()}%" } ?: stringResource(R.string.processing),
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
             )
@@ -745,11 +814,11 @@ private fun ProgressCard(progress: DecryptProgress, onCancel: () -> Unit) {
         }
         Spacer(Modifier.height(14.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Metric("已处理", formatSize(progress.processedBytes))
-            Metric("速度", "${formatSize(progress.speedBytesPerSecond.toLong())}/s")
-            Metric("剩余", progress.remainingSeconds?.let(::formatDuration) ?: "--")
+            Metric(stringResource(R.string.processed), formatSize(progress.processedBytes))
+            Metric(stringResource(R.string.speed), "${formatSize(progress.speedBytesPerSecond.toLong())}/s")
+            Metric(stringResource(R.string.remaining), progress.remainingSeconds?.let { formatDuration(it) } ?: "--")
         }
-        TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text("取消任务") }
+        TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.cancel_task)) }
     }
 }
 
@@ -782,7 +851,7 @@ private fun ResultCard(result: DecryptResult, onOpen: () -> Unit, onShare: () ->
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("解密完成", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.decrypt_complete), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         result.outputName,
                         maxLines = 1,
@@ -793,14 +862,14 @@ private fun ResultCard(result: DecryptResult, onOpen: () -> Unit, onShare: () ->
             }
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Metric("文件大小", formatSize(result.metrics.processedBytes))
-                Metric("耗时", formatDuration(result.metrics.elapsedMillis / 1000.0))
-                Metric("平均速度", "${formatSize(result.metrics.speedBytesPerSecond.toLong())}/s")
+                Metric(stringResource(R.string.file_size), formatSize(result.metrics.processedBytes))
+                Metric(stringResource(R.string.elapsed), formatDuration(result.metrics.elapsedMillis / 1000.0))
+                Metric(stringResource(R.string.average_speed), "${formatSize(result.metrics.speedBytesPerSecond.toLong())}/s")
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onOpen, modifier = Modifier.weight(1f)) { Text("打开日志") }
-                OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) { Text("分享文件") }
+                Button(onClick = onOpen, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.open_log)) }
+                OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.share_file)) }
             }
         }
     }
@@ -813,7 +882,7 @@ private fun SecurityNotice() {
         shape = RoundedCornerShape(16.dp),
     ) {
         Text(
-            "权限仅用于读取三个鸣潮服务器的 Logs 目录；应用不会写入、删除或替换任何游戏文件。输出文件仍由你通过系统“另存为”选择位置。",
+            stringResource(R.string.security_notice),
             modifier = Modifier.padding(15.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
@@ -868,14 +937,15 @@ private fun formatSize(bytes: Long): String {
     }
 }
 
+@Composable
 private fun formatDuration(seconds: Double): String = when {
-    seconds < 1.0 -> "<1 秒"
-    seconds < 60.0 -> String.format(Locale.CHINA, "%.1f 秒", seconds)
-    else -> String.format(Locale.CHINA, "%.1f 分", seconds / 60.0)
+    seconds < 1.0 -> stringResource(R.string.duration_under_second)
+    seconds < 60.0 -> stringResource(R.string.duration_seconds, seconds)
+    else -> stringResource(R.string.duration_minutes, seconds / 60.0)
 }
 
+@Composable
 private fun formatDate(timestamp: Long): String {
-    if (timestamp <= 0L) return "时间未知"
-    return SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(timestamp))
+    if (timestamp <= 0L) return stringResource(R.string.time_unknown)
+    return SimpleDateFormat("MM-dd HH:mm", LocalLocale.current.platformLocale).format(Date(timestamp))
 }
-

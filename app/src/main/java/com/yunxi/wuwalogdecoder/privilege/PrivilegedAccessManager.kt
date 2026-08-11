@@ -7,9 +7,13 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import com.yunxi.wuwalogdecoder.BuildConfig
+import com.yunxi.wuwalogdecoder.R
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +50,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private val mutableState = MutableStateFlow(PrivilegeState())
     val state: StateFlow<PrivilegeState> = mutableState.asStateFlow()
+    private val rootCommands = RootCommandExecutor()
 
     @Volatile
     private var shizukuService: IPrivilegedFileService? = null
@@ -59,7 +64,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
             it.copy(
                 shizukuStatus = AccessStatus.NOT_RUNNING,
                 shizukuUid = null,
-                detail = "Shizuku 服务已停止",
+                detail = appContext.getString(R.string.shizuku_stopped),
             )
         }
     }
@@ -69,7 +74,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
             bindShizukuService()
         } else {
             mutableState.update {
-                it.copy(shizukuStatus = AccessStatus.DENIED, detail = "Shizuku 授权被拒绝")
+                it.copy(shizukuStatus = AccessStatus.DENIED, detail = appContext.getString(R.string.shizuku_denied))
             }
         }
     }
@@ -78,7 +83,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
             val service = IPrivilegedFileService.Stub.asInterface(binder)
             if (service == null || !binder.pingBinder()) {
                 mutableState.update {
-                    it.copy(shizukuStatus = AccessStatus.ERROR, detail = "Shizuku 文件服务连接无效")
+                    it.copy(shizukuStatus = AccessStatus.ERROR, detail = appContext.getString(R.string.shizuku_invalid))
                 }
                 return
             }
@@ -88,7 +93,9 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
                 it.copy(
                     shizukuStatus = AccessStatus.GRANTED,
                     shizukuUid = uid,
-                    detail = if (uid == 0) "Shizuku 已通过 root 连接" else "Shizuku 已通过 ADB shell 连接",
+                    detail = appContext.getString(
+                        if (uid == 0) R.string.shizuku_root_connected else R.string.shizuku_adb_connected,
+                    ),
                 )
             }
         }
@@ -99,7 +106,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
                 it.copy(
                     shizukuStatus = AccessStatus.READY,
                     shizukuUid = null,
-                    detail = "Shizuku 文件服务已断开",
+                    detail = appContext.getString(R.string.shizuku_disconnected),
                 )
             }
         }
@@ -123,7 +130,10 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
             Shizuku.addRequestPermissionResultListener(permissionResultListener)
         }.onFailure { error ->
             mutableState.update {
-                it.copy(shizukuStatus = AccessStatus.ERROR, detail = error.message ?: "Shizuku 初始化失败")
+                it.copy(
+                    shizukuStatus = AccessStatus.ERROR,
+                    detail = error.message ?: appContext.getString(R.string.shizuku_init_failed),
+                )
             }
         }
     }
@@ -132,53 +142,62 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
         runCatching {
             if (!Shizuku.pingBinder()) {
                 mutableState.update {
-                    it.copy(shizukuStatus = AccessStatus.NOT_RUNNING, detail = "请先安装并启动 Shizuku")
+                    it.copy(shizukuStatus = AccessStatus.NOT_RUNNING, detail = appContext.getString(R.string.shizuku_start_first))
                 }
                 return
             }
             if (Shizuku.isPreV11()) {
                 mutableState.update {
-                    it.copy(shizukuStatus = AccessStatus.ERROR, detail = "需要 Shizuku 11 或更高版本")
+                    it.copy(shizukuStatus = AccessStatus.ERROR, detail = appContext.getString(R.string.shizuku_version_required))
                 }
                 return
             }
             when {
                 Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> bindShizukuService()
                 Shizuku.shouldShowRequestPermissionRationale() -> mutableState.update {
-                    it.copy(shizukuStatus = AccessStatus.DENIED, detail = "请在 Shizuku 的授权应用中重新允许本应用")
+                    it.copy(shizukuStatus = AccessStatus.DENIED, detail = appContext.getString(R.string.shizuku_allow_again))
                 }
                 else -> {
                     mutableState.update {
-                        it.copy(shizukuStatus = AccessStatus.REQUESTING, detail = "等待 Shizuku 授权")
+                        it.copy(shizukuStatus = AccessStatus.REQUESTING, detail = appContext.getString(R.string.shizuku_waiting))
                     }
                     Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST)
                 }
             }
         }.onFailure { error ->
             mutableState.update {
-                it.copy(shizukuStatus = AccessStatus.ERROR, detail = error.message ?: "无法请求 Shizuku 授权")
+                it.copy(
+                    shizukuStatus = AccessStatus.ERROR,
+                    detail = error.message ?: appContext.getString(R.string.shizuku_request_failed),
+                )
             }
         }
     }
 
     suspend fun requestRootAccess(): Boolean = withContext(Dispatchers.IO) {
         mutableState.update {
-            it.copy(rootStatus = AccessStatus.REQUESTING, detail = "等待 Root 管理器授权")
+            it.copy(rootStatus = AccessStatus.REQUESTING, detail = appContext.getString(R.string.root_waiting))
         }
+        var failureDetail: String? = null
         val granted = runCatching {
-            val process = ProcessBuilder("su", "-c", "id -u")
-                .redirectErrorStream(true)
-                .start()
-            val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-            val finished = process.waitFor(20, TimeUnit.SECONDS)
-            if (!finished) process.destroyForcibly()
-            finished && process.exitValue() == 0 && output.lineSequence().any { it.trim() == "0" }
+            val result = rootCommands.execute("id -u")
+            result.exitCode == 0 && result.stdout.lineSequence().any { it.trim() == "0" }
+        }.onFailure { error ->
+            failureDetail = when (error) {
+                is RootCommandTimeoutException -> appContext.getString(R.string.root_timeout)
+                else -> error.message?.takeIf { it.isNotBlank() }
+                    ?: appContext.getString(R.string.root_denied)
+            }
         }.getOrDefault(false)
 
         mutableState.update {
             it.copy(
                 rootStatus = if (granted) AccessStatus.GRANTED else AccessStatus.DENIED,
-                detail = if (granted) "Root 授权成功" else "未获得 Root 权限",
+                detail = if (granted) {
+                    appContext.getString(R.string.root_granted)
+                } else {
+                    failureDetail ?: appContext.getString(R.string.root_denied)
+                },
             )
         }
         granted
@@ -188,7 +207,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
         when (val mode = mutableState.value.activeMode) {
             AccessMode.SHIZUKU -> listWithShizuku(server)
             AccessMode.ROOT -> listWithRoot(server)
-            null -> throw IOException("请先完成 Shizuku 或 Root 授权")
+            null -> throw IOException(appContext.getString(R.string.permission_required))
         }.sortedByDescending { it.lastModified }
     }
 
@@ -196,7 +215,8 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
         GameLogPathPolicy.requireAllowedLogFile(file.path)
         return when (file.accessMode) {
             AccessMode.SHIZUKU -> {
-                val service = shizukuService ?: throw IOException("Shizuku 文件服务未连接")
+                val service = shizukuService
+                    ?: throw IOException(appContext.getString(R.string.shizuku_service_unavailable))
                 val descriptor: ParcelFileDescriptor = service.openLogFile(file.path)
                 ParcelFileDescriptor.AutoCloseInputStream(descriptor)
             }
@@ -208,7 +228,7 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
         runCatching {
             if (Shizuku.isPreV11()) {
                 mutableState.update {
-                    it.copy(shizukuStatus = AccessStatus.ERROR, detail = "需要 Shizuku 11 或更高版本")
+                    it.copy(shizukuStatus = AccessStatus.ERROR, detail = appContext.getString(R.string.shizuku_version_required))
                 }
                 return
             }
@@ -216,12 +236,15 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
                 bindShizukuService()
             } else {
                 mutableState.update {
-                    it.copy(shizukuStatus = AccessStatus.READY, detail = "Shizuku 已运行，等待授权")
+                    it.copy(shizukuStatus = AccessStatus.READY, detail = appContext.getString(R.string.shizuku_running))
                 }
             }
         }.onFailure { error ->
             mutableState.update {
-                it.copy(shizukuStatus = AccessStatus.ERROR, detail = error.message ?: "Shizuku 状态读取失败")
+                it.copy(
+                    shizukuStatus = AccessStatus.ERROR,
+                    detail = error.message ?: appContext.getString(R.string.shizuku_state_failed),
+                )
             }
         }
     }
@@ -232,13 +255,14 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
             return
         }
         mutableState.update {
-            it.copy(shizukuStatus = AccessStatus.CONNECTING, detail = "正在连接 Shizuku 文件服务")
+            it.copy(shizukuStatus = AccessStatus.CONNECTING, detail = appContext.getString(R.string.shizuku_connecting))
         }
         Shizuku.bindUserService(userServiceArgs, serviceConnection)
     }
 
     private fun listWithShizuku(server: GameServer): List<GameLogFile> {
-        val service = shizukuService ?: throw IOException("Shizuku 文件服务未连接")
+        val service = shizukuService
+            ?: throw IOException(appContext.getString(R.string.shizuku_service_unavailable))
         return service.listLogEntries(server.logDirectory).mapNotNull { entry ->
             parseEntry(server, entry, AccessMode.SHIZUKU, timestampIsSeconds = false)
         }
@@ -255,17 +279,15 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
               printf '%s\t%s\t%s\n' "${'$'}n" "${'$'}s" "${'$'}t"
             done
         """.trimIndent()
-        val process = ProcessBuilder("su", "-c", script).start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        val error = process.errorStream.bufferedReader().use { it.readText() }.trim()
-        if (!process.waitFor(20, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            throw IOException("Root 扫描超时")
+        val result = try {
+            rootCommands.execute(script)
+        } catch (error: RootCommandTimeoutException) {
+            throw IOException(appContext.getString(R.string.root_scan_timeout), error)
         }
-        if (process.exitValue() != 0) {
-            throw IOException(error.ifBlank { "Root 无法读取游戏日志目录" })
+        if (result.exitCode != 0) {
+            throw IOException(result.stderr.trim().ifBlank { appContext.getString(R.string.root_scan_failed) })
         }
-        return output.lineSequence().mapNotNull { entry ->
+        return result.stdout.lineSequence().mapNotNull { entry ->
             parseEntry(server, entry, AccessMode.ROOT, timestampIsSeconds = true)
         }.toList()
     }
@@ -308,33 +330,53 @@ class PrivilegedAccessManager(context: Context) : AutoCloseable {
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
-    private class RootProcessInputStream(private val process: Process) : InputStream() {
+    private inner class RootProcessInputStream(private val process: Process) : InputStream() {
         private val delegate = process.inputStream
         private var reachedEnd = false
+        private val firstByteReceived = AtomicBoolean(false)
+        private val startupTimedOut = AtomicBoolean(false)
+        private val watchdog = Executors.newSingleThreadScheduledExecutor { task ->
+            Thread(task, "wuwalog-root-read-watchdog").apply { isDaemon = true }
+        }
+        private val startupTimeout: ScheduledFuture<*> = watchdog.schedule({
+            if (firstByteReceived.compareAndSet(false, true) && process.isAlive) {
+                startupTimedOut.set(true)
+                process.destroyForcibly()
+            }
+        }, 20, TimeUnit.SECONDS)
 
-        override fun read(): Int = verifyAtEnd(delegate.read())
+        override fun read(): Int = verifyRead(delegate.read())
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-            verifyAtEnd(delegate.read(buffer, offset, length))
+            verifyRead(delegate.read(buffer, offset, length))
 
         override fun available(): Int = delegate.available()
 
         override fun close() {
+            startupTimeout.cancel(true)
+            watchdog.shutdownNow()
             runCatching { delegate.close() }
             if (!reachedEnd) process.destroy()
             runCatching { process.errorStream.close() }
         }
 
-        private fun verifyAtEnd(result: Int): Int {
-            if (result >= 0 || reachedEnd) return result
+        private fun verifyRead(result: Int): Int {
+            if (result >= 0) {
+                if (firstByteReceived.compareAndSet(false, true)) startupTimeout.cancel(false)
+                return result
+            }
+            if (reachedEnd) return result
             reachedEnd = true
+            startupTimeout.cancel(false)
+            watchdog.shutdownNow()
+            if (startupTimedOut.get()) throw IOException(appContext.getString(R.string.root_read_start_timeout))
             if (!process.waitFor(10, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
-                throw IOException("Root 读取日志超时")
+                throw IOException(appContext.getString(R.string.root_read_timeout))
             }
             if (process.exitValue() != 0) {
                 val error = process.errorStream.bufferedReader().use { it.readText() }.trim()
-                throw IOException(error.ifBlank { "Root 读取日志失败" })
+                throw IOException(error.ifBlank { appContext.getString(R.string.root_read_failed) })
             }
             return result
         }
