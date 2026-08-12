@@ -24,15 +24,15 @@ plugins {
 }
 
 android {
-    namespace = "com.yunxi.wuwalogdecoder"
+    namespace = "com.wuwalogdecoder"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.yunxi.wuwalogdecoder"
+        applicationId = "com.wuwalogdecoder"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 1
+        versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -82,6 +82,12 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 }
 

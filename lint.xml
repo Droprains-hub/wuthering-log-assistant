@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- This bitmap is the full-bleed background layer of an adaptive icon; its symbol stays inside the safe zone. -->
+    <issue id="IconLauncherShape">
+        <ignore path="app/src/main/res/drawable-nodpi/ic_launcher_artwork.png" />
+    </issue>
+</lint>
