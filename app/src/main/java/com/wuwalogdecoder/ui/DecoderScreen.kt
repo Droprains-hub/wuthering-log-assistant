@@ -1191,6 +1191,24 @@ private fun SettingsPage(
                 }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+            Text(
+                stringResource(R.string.about_description),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.about_disclaimer_title),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.about_disclaimer_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
             AboutActionRow(
                 label = stringResource(R.string.about_bilibili_short),
                 buttonLabel = stringResource(R.string.action_open),
@@ -1203,7 +1221,14 @@ private fun SettingsPage(
                 onClick = onOpenQqGroup,
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.ai_generated_content),
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(vertical = 10.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+        )
     }
 
     if (showPermissionHelp) {
