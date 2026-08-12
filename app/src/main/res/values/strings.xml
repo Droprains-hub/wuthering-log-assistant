@@ -145,6 +145,10 @@
     <string name="about_title">关于</string>
     <string name="about_author_value" translatable="false"></string>
     <string name="about_author_with_name">作者：%1$s</string>
+    <string name="about_description">鸣潮日志助手是一款用于读取并解密《鸣潮》Client 游戏日志的辅助工具，支持官服、哔哩哔哩和国际服。</string>
+    <string name="about_disclaimer_title">免责声明</string>
+    <string name="about_disclaimer_body">本软件完全免费，仅供鸣潮游戏日志解密使用。请勿用于其他用途、二改贩卖或跳脸官方。工具仅在本地执行，不会上传任何信息；使用本软件产生的后果由使用者自行承担。</string>
+    <string name="ai_generated_content">含有 AI 生成内容</string>
     <string name="about_bilibili_short">哔哩哔哩</string>
     <string name="about_bilibili_url" translatable="false"></string>
     <string name="about_qq_group">QQ 群聊</string>
