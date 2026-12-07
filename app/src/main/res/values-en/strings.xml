@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WuWa Log Assistant</string>
+    <string name="app_name">Wuthering Log Assistant</string>
 
     <string name="nav_home">Home</string>
     <string name="nav_logs">Logs</string>
@@ -145,13 +145,11 @@
     <string name="history_file_delete_failed">The record was removed, but the output file could not be deleted</string>
 
     <string name="about_title">About</string>
-    <string name="about_author_with_name">Author: %1$s</string>
-    <string name="about_description">WuWa Log Assistant reads and decrypts Wuthering Waves Client logs for the official CN, Bilibili, and global editions.</string>
-    <string name="about_disclaimer_title">Disclaimer</string>
-    <string name="about_disclaimer_body">This app is completely free and is provided only for Wuthering Waves log decryption. Do not use it for other purposes, modify and resell it, or provoke the official team. Processing stays on the device and no information is uploaded. Users are responsible for how they use the app.</string>
+    <string name="about_description">Wuthering Log Assistant reads and decrypts Wuthering Waves Client logs for the official CN, Bilibili, and global editions.</string>
+    <string name="about_disclaimer_title">Log privacy</string>
+    <string name="about_disclaimer_body">The app processes game logs on your device. Sharing passes the selected output to the app you choose.</string>
     <string name="ai_generated_content">Contains AI-generated content</string>
-    <string name="about_bilibili_short">Bilibili</string>
-    <string name="about_qq_group">QQ group</string>
+    <string name="about_project">Project on GitHub</string>
     <string name="version_label">Version %1$s</string>
 
     <string name="duration_under_second">&lt;1 sec</string>

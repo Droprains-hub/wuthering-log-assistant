@@ -128,8 +128,7 @@ fun DecoderScreen(
     onDynamicColorChanged: (Boolean) -> Unit,
     onOpenHistory: (Uri) -> Unit,
     onDeleteHistory: (DecryptHistoryEntry, Boolean) -> Unit,
-    onOpenBilibili: () -> Unit,
-    onOpenQqGroup: () -> Unit,
+    onOpenProject: () -> Unit,
     onMessageConsumed: () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -219,8 +218,7 @@ fun DecoderScreen(
                 onLanguageSelected = onLanguageSelected,
                 onThemeModeSelected = onThemeModeSelected,
                 onDynamicColorChanged = onDynamicColorChanged,
-                onOpenBilibili = onOpenBilibili,
-                onOpenQqGroup = onOpenQqGroup,
+                onOpenProject = onOpenProject,
             )
         }
     }
@@ -1003,8 +1001,7 @@ private fun SettingsPage(
     onLanguageSelected: (AppLanguage) -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
     onDynamicColorChanged: (Boolean) -> Unit,
-    onOpenBilibili: () -> Unit,
-    onOpenQqGroup: () -> Unit,
+    onOpenProject: () -> Unit,
 ) {
     var showPermissionHelp by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -1183,11 +1180,6 @@ private fun SettingsPage(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(stringResource(R.string.version_label, BuildConfig.VERSION_NAME))
-                    Text(
-                        stringResource(R.string.about_author_with_name, stringResource(R.string.about_author_value)),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
                 }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
@@ -1210,15 +1202,9 @@ private fun SettingsPage(
             )
             HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
             AboutActionRow(
-                label = stringResource(R.string.about_bilibili_short),
+                label = stringResource(R.string.about_project),
                 buttonLabel = stringResource(R.string.action_open),
-                onClick = onOpenBilibili,
-            )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-            AboutActionRow(
-                label = stringResource(R.string.about_qq_group),
-                buttonLabel = stringResource(R.string.action_join),
-                onClick = onOpenQqGroup,
+                onClick = onOpenProject,
             )
         }
         Text(

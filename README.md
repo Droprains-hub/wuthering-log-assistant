@@ -1,97 +1,81 @@
-# 鸣潮日志助手 Android
+# 鸣潮日志助手（Wuthering Log Assistant）
 
-这是根据桌面版 `鸣潮日志解密工具_v2.7.bat` 移植的原生 Android 应用。应用使用 Kotlin 与 Jetpack Compose 编写，所有检测和解密工作都在设备本地完成。
+鸣潮日志助手是用 Kotlin 和 Jetpack Compose 编写的 Android 工具，用于在设备上读取《鸣潮》Client 日志，将支持的编码日志转换为可读文本。可以手动导入文件，也可以授权 Shizuku 或 Root 后读取已安装区服的日志目录。
 
-## 已实现
+[源码发布](https://github.com/Droprains-hub/wuthering-log-assistant/releases) · [问题反馈](https://github.com/Droprains-hub/wuthering-log-assistant/issues)
 
-- 使用 Android 系统文件选择器导入 `.log` 文件
-- 支持 Shizuku（推荐）或 Root 授权，授权后自动扫描游戏日志目录
-- 自动探测官服、哔哩哔哩、国际服，记住上次选择，并选择最新的 `Client*.log`
-- 主页只显示当前日志；全部日志使用可搜索的虚拟列表，日志很多时也不会拉长页面
-- 使用主页、日志、设置三栏底部导航；采用大标题、渐变状态卡和分组圆角列表
-- 日志页支持全部、今天、昨天、近 3 天和近 7 天筛选，并可按时间或大小升降序排列
-- 支持多选并批量解密加密日志，明文或无法识别的文件会安全跳过
-- 主页保存解密记录，可单独删除记录，或同时删除对应输出文件
-- 输出文件名自动加入服务器与处理时间，减少同名文件混淆
-- 固定读取扫描时记录的日志长度，避免游戏后续写入混入本次输出
-- Root 命令具备总超时、并发输出读取和输出大小限制，避免授权进程卡死
-- 读取前 128 KB 样本，判断日志为加密、明文、未知或空文件
-- 使用与桌面工具相同的 `0xA5 / 0xEF` 字节映射解密
-- 4 MB 分块流式处理，适合较大的日志文件
-- 显示实时进度、速度、已处理大小和预计剩余时间
-- 防止误解密明文文件，并允许用户确认后强制转换
-- 解密结果默认保存到 `/storage/emulated/0/Download/Wuwa Log/`，也可在设置中选择其他目录
-- 解密完成后打开或分享日志
-- 使用 Material 3 界面，Android 12 及以上支持 Material You 动态配色
-- 支持跟随系统、浅色和深色主题，并使用新版日志波形应用图标
-- 支持在应用内切换系统语言、简体中文和英文
-- 首次启动需阅读 30 秒使用说明并输入确认文本；拒绝协议将退出应用
-- 关于信息合并在设置页，可跳转作者哔哩哔哩主页与 QQ 群
-- 支持深色/浅色主题，不申请全盘存储权限
+## 版本与支持范围
 
-## 自动读取游戏日志
+| 项目 | 说明 |
+| --- | --- |
+| 当前版本 | `v1.2.0`（`versionCode 3`） |
+| 应用包名 | `com.wuwalogdecoder` |
+| Android 系统 | Android 8.0（API 26）及以上，目标 Android 16（API 36） |
+| 界面 | 简体中文和英语，支持跟随系统、浅色和深色主题 |
+| GitHub Release | GitHub 生成的源码 ZIP 和 TAR.GZ |
 
-Android 11 及以上系统限制普通应用直接读取 `Android/data`。本应用提供两种只读授权方式：
+| 游戏区服 | 游戏包名 |
+| --- | --- |
+| 国服官服 | `com.kurogame.mingchao` |
+| 哔哩哔哩服 | `com.kurogame.mingchao.bilibili` |
+| 国际服 | `com.kurogame.wutheringwaves.global` |
 
-- **Shizuku（推荐）**：安装并启动 Shizuku，在本应用中点击“授权 Shizuku”，允许后自动扫描。
-- **Root**：已 Root 的设备可以点击“使用 Root”，在 Root 管理器中允许授权。
+## 如何使用
 
-应用只允许特权服务读取下面三个目录中的 `Client*.log`，不会扫描其他目录：
+### 手动导入
 
-```text
-/storage/emulated/0/Android/data/com.kurogame.mingchao/files/UE4Game/Client/Client/Saved/Logs
-/storage/emulated/0/Android/data/com.kurogame.wutheringwaves.global/files/UE4Game/Client/Client/Saved/Logs
-/storage/emulated/0/Android/data/com.kurogame.mingchao.bilibili/files/UE4Game/Client/Client/Saved/Logs
-```
+1. 打开助手并通过系统文件选择器选取已导出的 Client 日志。
+2. 查看文件状态。对于检测为支持格式的编码日志，选择「解密并保存」。
+3. 在系统文件管理器或助手的解密记录中查看输出。默认位置为 `Download/Wuwa Log/`，也可在设置中指定目录。
 
-未安装 Shizuku、设备没有 Root，或个别系统限制特权访问时，仍可使用“手动选择文件”从系统文件选择器导入日志。
+手动导入适用于已有的日志副本，通过 Android 的文档授权读取所选文件。输出为新建的 `*_readable.log`，包含区服或手动导入标记以及生成时间。
 
-### 使用步骤
+### 自动读取游戏日志
 
-1. 启动并进入一次《鸣潮》或 Wuthering Waves，确保游戏已经生成日志。
-2. 启动 Shizuku，然后打开本应用并完成授权；Root 设备也可以改用 Root 授权。
-3. 应用会自动探测三个服务器；也可以手动切换服务器并刷新。
-4. 确认检测结果后点击“解密并保存”，结果会自动写入 `Download/Wuwa Log`。
+1. 在手机上启动 Shizuku，或准备可授予助手 Root 权限的设备。
+2. 在助手首页选择对应权限方式并授权。
+3. 在「日志」页选择已安装的区服，刷新列表，并按日期找到目标日志。
+4. 选取单个日志查看检测状态，也可多选后批量处理。批量模式会跳过明文和无法识别的文件。
 
-## 构建
+自动读取只针对支持区服的游戏日志目录。应用可以从本机记录中打开已保存结果，用户也可以分享文件或选择清理记录与对应输出。
 
-推荐使用 Android Studio 打开项目并等待 Gradle 同步完成，然后运行 `app` 配置。命令行构建：
+## 权限、存储与隐私
+
+| 场景 | 使用方式 |
+| --- | --- |
+| 手动选择文件 | 使用系统文档选择器，仅访问用户选中的文件。 |
+| 读取游戏目录 | 通过已授权的 Shizuku 或 Root 访问对应区服的日志目录。 |
+| 保存可读日志 | 将新文件保存到下载目录或用户授权的输出目录。Android 8–9 在使用默认下载目录时可能要求存储权限。 |
+| 分享与问题反馈 | 应用在本机完成检测和转换。主动分享时，输出会交给用户选定的应用。提交日志片段前请先清除账号、设备标识、路径、地址和令牌。 |
+
+## 从源码构建
+
+准备 JDK 17 或 21、Android SDK Platform 36。项目使用 Android Gradle Plugin 8.13.2、Gradle 8.13 和项目自带的 Gradle Wrapper。用 Android Studio 打开仓库根目录即可同步，或在本机设置 `local.properties` 中的 SDK 路径。
+
+在 Windows 上从仓库根目录运行：
 
 ```powershell
-.\gradlew.bat testDebugUnitTest assembleDebug
+.\gradlew.bat :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug
+.\gradlew.bat :app:assembleDebug
 ```
 
-调试 APK 将生成在：
+在 Linux 或 macOS 上，用 `bash ./gradlew` 执行同一组任务。Debug 构建产物在本机 `app/build/outputs/apk/debug/`。GitHub Actions 运行单元测试、Android 测试源码编译、Lint 和 Debug 构建检查。
 
-```text
-app/build/outputs/apk/debug/app-debug.apk
-```
+## 项目结构
 
-构建正式签名版本前，在项目根目录创建被 Git 忽略的 `keystore.properties`：
+| 路径 | 内容 |
+| --- | --- |
+| `app/src/main/java/com/wuwalogdecoder/core/` | 日志格式检测与流式转换 |
+| `app/src/main/java/com/wuwalogdecoder/data/` | 文件读写、输出命名、目录偏好与解密记录 |
+| `app/src/main/java/com/wuwalogdecoder/privilege/` | Shizuku 和 Root 文件访问、区服目录识别 |
+| `app/src/main/java/com/wuwalogdecoder/ui/` | 主页、日志列表、设置和状态管理 |
+| `app/src/main/res/` | 界面文本、主题和应用图标 |
+| `app/src/test/`、`app/src/androidTest/` | JVM 单元测试与 Android 界面测试 |
 
-```properties
-storeFile=signing/wuwalog-release.p12
-storePassword=本地密码
-keyAlias=wuwalog
-keyPassword=本地密码
-```
+## 常见问题
 
-也可以通过 `WUWA_RELEASE_STORE_FILE`、`WUWA_RELEASE_STORE_PASSWORD`、`WUWA_RELEASE_KEY_ALIAS` 和 `WUWA_RELEASE_KEY_PASSWORD` 环境变量提供签名配置。`tools/KeyContainerConverter.java` 可将项目所有者提供的旧版 `.key` 容器转换为 PKCS#12；密钥、密码和 `signing/` 目录均被 `.gitignore` 排除。
+- **日志列表为空**。确认安装了所选区服并已产生 Client 日志，然后检查 Shizuku 或 Root 授权。已有日志副本时，也可以直接用文件选择器导入。
+- **文件被判定为明文或无法识别**。明文可用文本编辑器打开。游戏更新后可能出现工具暂未识别的格式，反馈时请提供游戏版本和经过脱敏的最小片段。
+- **无法保存到指定目录**。在设置里重新授权输出目录，或切换回默认下载目录后重试。
 
-当前工程配置：
-
-- Application ID：`com.wuwalogdecoder`
-- 最低系统：Android 8.0（API 26）
-- 目标系统：Android 16（API 36）
-- 应用版本：`1.0`
-
-## 主要代码
-
-- `core/WuWaLogCodec.kt`：状态检测、评分和字节转换
-- `data/DocumentRepository.kt`：Android 文档读写及流式解密
-- `privilege/PrivilegedAccessManager.kt`：Shizuku UserService 与 Root 只读访问
-- `privilege/RootCommandExecutor.kt`：Root 命令总超时与防死锁输出读取
-- `privilege/GameLogModels.kt`：服务器目录映射及路径白名单
-- `ui/ServerDetectionPolicy.kt`：三服自动选择策略
-- `ui/DecoderViewModel.kt`：任务状态、取消和错误处理
-- `ui/DecoderScreen.kt`：Compose 手机界面
+反馈问题时请提供助手版本、Android 版本、游戏区服、访问方式和复现步骤。

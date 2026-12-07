@@ -43,8 +43,7 @@ class DecoderScreenTest {
                     onDynamicColorChanged = {},
                     onOpenHistory = {},
                     onDeleteHistory = { _, _ -> },
-                    onOpenBilibili = {},
-                    onOpenQqGroup = {},
+                    onOpenProject = {},
                     onMessageConsumed = {},
                 )
             }
