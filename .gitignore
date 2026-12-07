@@ -20,3 +20,10 @@ app/build/
 *.pfx
 keystore.properties
 signing/
+*.idsig
+*.key
+*.pem
+*.log
+.env
+.env.*
+dist/

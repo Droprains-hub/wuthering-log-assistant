@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WuWaLogDecoder"
+rootProject.name = "WutheringLogAssistant"
 include(":app")
 

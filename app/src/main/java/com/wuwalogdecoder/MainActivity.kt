@@ -229,8 +229,7 @@ private fun DecoderRoute(
     val storagePermissionDenied = stringResource(R.string.storage_permission_denied)
     val openOutputFolderFailed = stringResource(R.string.open_output_folder_failed)
     val openLinkFailed = stringResource(R.string.open_link_failed)
-    val bilibiliUrl = stringResource(R.string.about_bilibili_url)
-    val qqGroupUrl = stringResource(R.string.about_qq_group_url)
+    val projectUrl = stringResource(R.string.about_project_url)
     var pendingStorageAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val pickLog = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -319,13 +318,8 @@ private fun DecoderRoute(
             }
         },
         onDeleteHistory = viewModel::deleteHistoryEntry,
-        onOpenBilibili = {
-            openWebPage(context, bilibiliUrl).onFailure {
-                viewModel.showMessage(openLinkFailed)
-            }
-        },
-        onOpenQqGroup = {
-            openWebPage(context, qqGroupUrl).onFailure {
+        onOpenProject = {
+            openWebPage(context, projectUrl).onFailure {
                 viewModel.showMessage(openLinkFailed)
             }
         },
